@@ -1,0 +1,19 @@
+# RealtimeSubtitle 依赖
+
+# 音频捕获
+soundcard>=0.4.2
+
+# 数值计算
+numpy>=1.24.0
+
+# 语音识别 (Whisper) - 基于 CTranslate2
+faster-whisper>=0.10.0
+
+# 翻译服务 (NLLB-200 + CTranslate2 加速)
+ctranslate2>=4.0.0
+transformers>=4.35.0
+sentencepiece>=0.1.99
+
+# 系统托盘
+pystray>=0.19.0
+pillow>=10.0.0

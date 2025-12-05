@@ -1,0 +1,27 @@
+{
+  "whisper": {
+    "model": "large-v3",
+    "device": "cuda",
+    "compute_type": "float16"
+  },
+  "translation": {
+    "model": "facebook/nllb-200-3.3B",
+    "device": "cuda",
+    "max_length": 200
+  },
+  "audio": {
+    "sample_rate": 16000,
+    "chunk_duration": 3,
+    "step_duration": 1
+  },
+  "subtitle": {
+    "font": "Microsoft YaHei",
+    "font_size": 16,
+    "fg_color": "white",
+    "bg_color": "black",
+    "opacity": 0.8,
+    "min_width": 600,
+    "min_height": 80,
+    "clear_delay": 5.0
+  }
+}

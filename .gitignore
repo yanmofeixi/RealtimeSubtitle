@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+eggs/
+*.egg
+
+# 日志文件
+*.log
+
+# 模型文件（太大，不提交到 git）
+models/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 环境
+.env
+.venv
+venv/
+ENV/
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
