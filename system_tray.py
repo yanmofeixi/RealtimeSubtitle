@@ -72,24 +72,28 @@ class SystemTray:
         # 获取当前状态
         is_running = False
         is_subtitle_visible = True
-        is_bilingual = True
-        models_loading = True
-        models_loaded = False
+        display_mode = 'original'
+        whisper_loading = True
+        whisper_loaded = False
+        translator_loading = True
+        translator_loaded = False
         
         if self.get_status_callback:
             status = self.get_status_callback()
             is_running = status.get('is_running', False)
             is_subtitle_visible = status.get('is_subtitle_visible', True)
-            is_bilingual = status.get('is_bilingual', True)
-            models_loading = status.get('models_loading', True)
-            models_loaded = status.get('models_loaded', False)
+            display_mode = status.get('display_mode', 'original')
+            whisper_loading = status.get('whisper_loading', True)
+            whisper_loaded = status.get('whisper_loaded', False)
+            translator_loading = status.get('translator_loading', True)
+            translator_loaded = status.get('translator_loaded', False)
         
-        # 根据模型加载状态设置菜单文字
-        if models_loading:
-            toggle_text = '⏳ 加载模型中...'
+        # 根据 Whisper 加载状态设置识别按钮
+        if whisper_loading:
+            toggle_text = '⏳ 语音识别加载中...'
             toggle_enabled = False
-        elif not models_loaded:
-            toggle_text = '❌ 模型加载失败'
+        elif not whisper_loaded:
+            toggle_text = '❌ 语音识别加载失败'
             toggle_enabled = False
         elif is_running:
             toggle_text = '⏹ 停止识别'
@@ -98,7 +102,8 @@ class SystemTray:
             toggle_text = '▶ 开始识别'
             toggle_enabled = True
         
-        return pystray.Menu(
+        # 显示模式菜单项
+        menu_items = [
             item(
                 toggle_text,
                 self._on_toggle,
@@ -109,13 +114,68 @@ class SystemTray:
                 '📺 隐藏字幕' if is_subtitle_visible else '📺 显示字幕',
                 self._on_toggle_subtitle
             ),
-            item(
-                '🔄 切换为仅译文' if is_bilingual else '🔄 切换为双语显示',
-                self._on_mode
-            ),
             pystray.Menu.SEPARATOR,
-            item('❌ 退出', self._on_exit)
-        )
+        ]
+        
+        # 三个独立的模式按钮，当前模式打勾
+        # 仅原文模式 - 只要 Whisper 加载完成就可用
+        original_checked = (display_mode == 'original')
+        original_enabled = whisper_loaded
+        menu_items.append(item(
+            '仅原文',
+            self._on_mode_original,
+            checked=lambda item: original_checked,
+            enabled=original_enabled
+        ))
+        
+        # 双语模式 - 需要翻译模型加载完成
+        if translator_loading:
+            menu_items.append(item(
+                '双语 (翻译加载中...)',
+                None,
+                enabled=False
+            ))
+        elif not translator_loaded:
+            menu_items.append(item(
+                '双语 (加载失败)',
+                None,
+                enabled=False
+            ))
+        else:
+            bilingual_checked = (display_mode == 'bilingual')
+            menu_items.append(item(
+                '双语',
+                self._on_mode_bilingual,
+                checked=lambda item: bilingual_checked,
+                enabled=True
+            ))
+        
+        # 仅译文模式 - 需要翻译模型加载完成
+        if translator_loading:
+            menu_items.append(item(
+                '仅译文 (翻译加载中...)',
+                None,
+                enabled=False
+            ))
+        elif not translator_loaded:
+            menu_items.append(item(
+                '仅译文 (加载失败)',
+                None,
+                enabled=False
+            ))
+        else:
+            translated_checked = (display_mode == 'translated')
+            menu_items.append(item(
+                '仅译文',
+                self._on_mode_translated,
+                checked=lambda item: translated_checked,
+                enabled=True
+            ))
+        
+        menu_items.append(pystray.Menu.SEPARATOR)
+        menu_items.append(item('❌ 退出', self._on_exit))
+        
+        return pystray.Menu(*menu_items)
     
     def _on_toggle_subtitle(self, icon, menu_item):
         """切换字幕显示"""
@@ -138,8 +198,26 @@ class SystemTray:
         # 更新菜单
         self._update_menu()
     
+    def _on_mode_original(self, icon, menu_item):
+        """切换到仅原文模式"""
+        if self.on_mode_callback:
+            self.on_mode_callback('original')
+        self._update_menu()
+    
+    def _on_mode_bilingual(self, icon, menu_item):
+        """切换到双语模式"""
+        if self.on_mode_callback:
+            self.on_mode_callback('bilingual')
+        self._update_menu()
+    
+    def _on_mode_translated(self, icon, menu_item):
+        """切换到仅译文模式"""
+        if self.on_mode_callback:
+            self.on_mode_callback('translated')
+        self._update_menu()
+    
     def _on_mode(self, icon, menu_item):
-        """切换显示模式"""
+        """切换显示模式（旧接口，保留兼容）"""
         if self.on_mode_callback:
             self.on_mode_callback()
         # 更新菜单

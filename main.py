@@ -53,10 +53,15 @@ class RealtimeSubtitleApp:
         
         # 状态
         self.running = False
-        self.show_both = True
+        self.display_mode = 'original'  # 默认仅原文模式（Whisper加载完即可用）
         self.subtitle_visible = True
-        self.models_loading = True  # 模型正在加载中
-        self.models_loaded = False  # 模型加载完成
+        self.whisper_loading = True   # Whisper 正在加载
+        self.whisper_loaded = False   # Whisper 加载完成
+        self.translator_loading = True  # 翻译模型正在加载
+        self.translator_loaded = False  # 翻译模型加载完成
+        
+        # 设置翻译器默认跳过翻译（仅原文模式）
+        self.translator.skip_translation = True
         
         # 绑定关闭事件
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -77,35 +82,54 @@ class RealtimeSubtitleApp:
         self._preload_models()
     
     def _preload_models(self):
-        """预加载所有模型"""
+        """预加载所有模型（分步加载）"""
         log_info("开始预加载模型...")
         
-        def load_all():
+        def load_whisper():
             # 加载 Whisper 模型
             whisper_success = self.speech_recognizer._load_model()
-            
+            self.root.after(0, lambda: self._on_whisper_loaded(whisper_success))
+        
+        def load_translator():
             # 加载翻译模型
             translator_success = self.translator._load_model()
-            
-            # 完成后更新状态
-            self.root.after(0, lambda: self._on_models_loaded(whisper_success and translator_success))
+            self.root.after(0, lambda: self._on_translator_loaded(translator_success))
         
-        thread = threading.Thread(target=load_all, daemon=True)
-        thread.start()
+        # 并行加载两个模型
+        threading.Thread(target=load_whisper, daemon=True).start()
+        threading.Thread(target=load_translator, daemon=True).start()
     
-    def _on_models_loaded(self, success):
-        """模型加载完成回调"""
-        self.models_loading = False
-        self.models_loaded = success
+    def _on_whisper_loaded(self, success):
+        """Whisper 模型加载完成回调"""
+        self.whisper_loading = False
+        self.whisper_loaded = success
         
         if success:
-            log_info("所有模型加载完成，可以开始识别")
-            self.subtitle_window.update_subtitle("模型加载完成!", "点击托盘图标选择「开始识别」", True, auto_clear=False)
-            self.system_tray.update_tooltip("实时双语字幕 - 就绪")
+            log_info("Whisper 模型加载完成，自动开始识别（仅原文模式）")
+            # 自动开始识别
+            self._start_recognition()
+            # 清空字幕，等待实际识别结果
+            self.subtitle_window.update_subtitle("", "", False, auto_clear=False)
+            self.system_tray.update_tooltip("实时双语字幕 - 运行中")
         else:
-            log_error("模型加载失败")
-            self.subtitle_window.update_subtitle("模型加载失败!", "请检查日志文件", True, auto_clear=False)
+            log_error("Whisper 模型加载失败")
+            self.subtitle_window.update_subtitle("语音识别加载失败!", "请检查日志文件", True, auto_clear=False)
             self.system_tray.update_tooltip("实时双语字幕 - 加载失败")
+        
+        # 更新托盘菜单
+        self.system_tray._update_menu()
+    
+    def _on_translator_loaded(self, success):
+        """翻译模型加载完成回调"""
+        self.translator_loading = False
+        self.translator_loaded = success
+        
+        if success:
+            log_info("翻译模型加载完成，双语/仅译文模式可用")
+            # 不显示状态文字，保持字幕窗口等待实际内容
+        else:
+            log_error("翻译模型加载失败")
+            # 不覆盖字幕显示，因为 Whisper 可能还能用
         
         # 更新托盘菜单
         self.system_tray._update_menu()
@@ -115,15 +139,17 @@ class RealtimeSubtitleApp:
         return {
             'is_running': self.running,
             'is_subtitle_visible': self.subtitle_visible,
-            'is_bilingual': self.show_both,
-            'models_loading': self.models_loading,
-            'models_loaded': self.models_loaded
+            'display_mode': self.display_mode,
+            'whisper_loading': self.whisper_loading,
+            'whisper_loaded': self.whisper_loaded,
+            'translator_loading': self.translator_loading,
+            'translator_loaded': self.translator_loaded
         }
     
     def _toggle_recognition(self):
         """切换识别状态"""
-        # 如果模型还没加载完成，不允许操作
-        if self.models_loading or not self.models_loaded:
+        # 只要 Whisper 加载完成就可以开始识别（仅原文模式）
+        if self.whisper_loading or not self.whisper_loaded:
             return
             
         if self.running:
@@ -157,11 +183,36 @@ class RealtimeSubtitleApp:
         # 更新托盘提示
         self.system_tray.update_tooltip("实时双语字幕 - 已停止")
     
-    def _toggle_mode(self):
+    def _toggle_mode(self, mode=None):
         """切换显示模式"""
-        self.show_both = not self.show_both
-        mode = "双语显示" if self.show_both else "仅译文"
-        log_info(f"显示模式切换为: {mode}")
+        # 如果没有指定模式，使用旧的循环切换逻辑
+        if mode is None:
+            if not self.translator_loaded:
+                return
+            if self.display_mode == 'bilingual':
+                mode = 'translated'
+            elif self.display_mode == 'translated':
+                mode = 'original'
+            else:
+                mode = 'bilingual'
+        
+        # 切换到需要翻译的模式时，检查翻译模型
+        if mode in ('bilingual', 'translated') and not self.translator_loaded:
+            return
+        
+        # 设置模式
+        self.display_mode = mode
+        if mode == 'original':
+            self.translator.skip_translation = True
+            mode_name = "仅原文"
+        elif mode == 'translated':
+            self.translator.skip_translation = False
+            mode_name = "仅译文"
+        else:
+            self.translator.skip_translation = False
+            mode_name = "双语"
+        
+        log_info(f"显示模式切换为: {mode_name}")
     
     def _show_subtitle(self):
         """显示字幕"""
@@ -190,9 +241,17 @@ class RealtimeSubtitleApp:
                         result = self.result_queue.get_nowait()
                         original = result['original']
                         translated = result['translated']
-                        self.subtitle_window.update_subtitle(
-                            original, translated, self.show_both
-                        )
+                        
+                        # 根据显示模式决定如何显示
+                        if self.display_mode == 'original':
+                            # 仅原文
+                            self.subtitle_window.update_subtitle(original, original, False)
+                        elif self.display_mode == 'translated':
+                            # 仅译文
+                            self.subtitle_window.update_subtitle(original, translated, False)
+                        else:
+                            # 双语
+                            self.subtitle_window.update_subtitle(original, translated, True)
                     except queue.Empty:
                         break
             except Exception as e:

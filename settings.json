@@ -1,6 +1,6 @@
 {
   "whisper": {
-    "model": "large-v3",
+    "model": "medium",
     "device": "cuda",
     "compute_type": "float16"
   },

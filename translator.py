@@ -33,6 +33,7 @@ class Translator:
         self.max_length = settings.translation_max_length
         self.device = settings.translation_device
         self.model_loaded = False
+        self.skip_translation = False  # 仅原文模式时跳过翻译
         
         # CTranslate2 模型缓存路径
         self.ct2_model_path = self._get_ct2_model_path()
@@ -252,11 +253,6 @@ class Translator:
         
     def _translate_loop(self):
         """翻译循环"""
-        # 先加载模型（如果还没加载的话）
-        if not self.model_loaded and not self._load_model():
-            log_error("无法启动翻译服务：模型加载失败")
-            return
-            
         while self.running:
             try:
                 # 从队列获取文本
@@ -272,6 +268,26 @@ class Translator:
                         'is_chinese': True
                     })
                     log_info("中文，无需翻译")
+                    continue
+                
+                # 仅原文模式，跳过翻译（不需要等待模型加载）
+                if self.skip_translation:
+                    self.result_queue.put({
+                        'original': text,
+                        'translated': text,
+                        'is_chinese': False
+                    })
+                    continue
+                
+                # 需要翻译时，先确保模型已加载
+                if not self.model_loaded:
+                    # 模型还没加载完成，暂时跳过（返回原文）
+                    self.result_queue.put({
+                        'original': text,
+                        'translated': text,
+                        'is_chinese': False
+                    })
+                    log_info("翻译模型未就绪，暂时返回原文")
                     continue
                 
                 # 非中文，需要翻译成中文
