@@ -30,12 +30,11 @@ class AudioCapture:
         
     def find_loopback_device(self):
         """查找系统的 Loopback 设备"""
-        # 首先尝试查找 loopback 设备
         mics = [m for m in sc.all_microphones(include_loopback=True) if m.isloopback]
         if mics:
             return mics[0]
         
-        # 如果没有 loopback，尝试使用默认麦克风
+        # 没有 loopback 设备时回退到默认麦克风
         try:
             return sc.default_microphone()
         except:
@@ -53,9 +52,7 @@ class AudioCapture:
         try:
             with self.mic.recorder(samplerate=self.sample_rate, blocksize=self.step_size) as recorder:
                 while self.running:
-                    try:
                         frames = recorder.record(numframes=self.step_size)
-                        # 转换为单声道
                         if frames.ndim > 1:
                             mono = np.mean(frames, axis=1)
                         else:

@@ -60,19 +60,17 @@ class Settings:
         return cls._instance
     
     def _load(self):
-        """加载设置"""
         if os.path.exists(SETTINGS_FILE):
             try:
                 with open(SETTINGS_FILE, 'r', encoding='utf-8') as f:
                     self._settings = json.load(f)
-                # 合并缺失的默认值
                 self._merge_defaults(self._settings, DEFAULT_SETTINGS)
             except Exception as e:
                 print(f"加载设置失败: {e}，使用默认设置")
                 self._settings = DEFAULT_SETTINGS.copy()
         else:
             self._settings = DEFAULT_SETTINGS.copy()
-            self._save()  # 创建默认设置文件
+            self._save()
     
     def _merge_defaults(self, settings, defaults):
         """递归合并缺失的默认值"""
@@ -128,10 +126,8 @@ class Settings:
         self._save()
     
     def get_all(self):
-        """获取所有设置"""
         return self._settings.copy()
     
-    # 便捷访问方法
     @property
     def whisper_model(self):
         return self.get('whisper', 'model', default='medium')

@@ -26,22 +26,19 @@ class RealtimeSubtitleApp:
     
     def __init__(self):
         """初始化应用"""
-        # 创建队列
         self.audio_queue = queue.Queue()
         self.text_queue = queue.Queue()
         self.result_queue = queue.Queue()
         
-        # 创建隐藏的主窗口（用于 tkinter 事件循环）
+        # tkinter 需要一个主窗口来运行事件循环，但我们只需要托盘控制
         self.root = tk.Tk()
-        self.root.withdraw()  # 隐藏主窗口
+        self.root.withdraw()
         
-        # 创建模块
         self.audio_capture = AudioCapture(self.audio_queue)
         self.speech_recognizer = SpeechRecognizer(self.audio_queue, self.text_queue)
         self.translator = Translator(self.text_queue, self.result_queue)
         self.subtitle_window = SubtitleWindow(self.root, on_close_callback=self._on_close)
         
-        # 创建系统托盘
         self.system_tray = SystemTray(
             on_show_callback=self._show_subtitle,
             on_hide_callback=self._hide_subtitle,
@@ -51,34 +48,21 @@ class RealtimeSubtitleApp:
             get_status_callback=self._get_status
         )
         
-        # 状态
         self.running = False
-        self.display_mode = 'original'  # 默认仅原文模式（Whisper加载完即可用）
+        self.display_mode = 'original'
         self.subtitle_visible = True
-        self.whisper_loading = True   # Whisper 正在加载
-        self.whisper_loaded = False   # Whisper 加载完成
-        self.translator_loading = True  # 翻译模型正在加载
-        self.translator_loaded = False  # 翻译模型加载完成
+        self.whisper_loading = True
+        self.whisper_loaded = False
+        self.translator_loading = True
+        self.translator_loaded = False
         
-        # 设置翻译器默认跳过翻译（仅原文模式）
         self.translator.skip_translation = True
-        
-        # 绑定关闭事件
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         
-        # 启动结果处理
         self._start_result_handler()
-        
-        # 启动系统托盘
         self.system_tray.start()
-        
-        # 显示字幕窗口
         self.subtitle_window.show()
-        
-        # 在字幕窗口显示加载状态（不自动清除）
         self.subtitle_window.update_subtitle("正在加载模型...", "请稍候，首次加载约需 30 秒", True, auto_clear=False)
-        
-        # 开始预加载模型
         self._preload_models()
     
     def _preload_models(self):
@@ -86,16 +70,13 @@ class RealtimeSubtitleApp:
         log_info("开始预加载模型...")
         
         def load_whisper():
-            # 加载 Whisper 模型
             whisper_success = self.speech_recognizer._load_model()
             self.root.after(0, lambda: self._on_whisper_loaded(whisper_success))
         
         def load_translator():
-            # 加载翻译模型
             translator_success = self.translator._load_model()
             self.root.after(0, lambda: self._on_translator_loaded(translator_success))
         
-        # 并行加载两个模型
         threading.Thread(target=load_whisper, daemon=True).start()
         threading.Thread(target=load_translator, daemon=True).start()
     
@@ -106,9 +87,7 @@ class RealtimeSubtitleApp:
         
         if success:
             log_info("Whisper 模型加载完成，自动开始识别（仅原文模式）")
-            # 自动开始识别
             self._start_recognition()
-            # 清空字幕，等待实际识别结果
             self.subtitle_window.update_subtitle("", "", False, auto_clear=False)
             self.system_tray.update_tooltip("实时双语字幕 - 运行中")
         else:
@@ -116,7 +95,6 @@ class RealtimeSubtitleApp:
             self.subtitle_window.update_subtitle("语音识别加载失败!", "请检查日志文件", True, auto_clear=False)
             self.system_tray.update_tooltip("实时双语字幕 - 加载失败")
         
-        # 更新托盘菜单
         self.system_tray._update_menu()
     
     def _on_translator_loaded(self, success):
@@ -126,12 +104,9 @@ class RealtimeSubtitleApp:
         
         if success:
             log_info("翻译模型加载完成，双语/仅译文模式可用")
-            # 不显示状态文字，保持字幕窗口等待实际内容
         else:
             log_error("翻译模型加载失败")
-            # 不覆盖字幕显示，因为 Whisper 可能还能用
         
-        # 更新托盘菜单
         self.system_tray._update_menu()
     
     def _get_status(self):
@@ -165,11 +140,9 @@ class RealtimeSubtitleApp:
         self.translator.start()
         log_info("识别已开始")
         
-        # 自动显示字幕窗口
         if not self.subtitle_visible:
             self._show_subtitle()
         
-        # 更新托盘提示
         self.system_tray.update_tooltip("实时双语字幕 - 运行中")
     
     def _stop_recognition(self):
@@ -179,8 +152,6 @@ class RealtimeSubtitleApp:
         self.speech_recognizer.stop()
         self.translator.stop()
         log_info("识别已停止")
-        
-        # 更新托盘提示
         self.system_tray.update_tooltip("实时双语字幕 - 已停止")
     
     def _toggle_mode(self, mode=None):
@@ -200,7 +171,6 @@ class RealtimeSubtitleApp:
         if mode in ('bilingual', 'translated') and not self.translator_loaded:
             return
         
-        # 设置模式
         self.display_mode = mode
         if mode == 'original':
             self.translator.skip_translation = True
@@ -242,22 +212,17 @@ class RealtimeSubtitleApp:
                         original = result['original']
                         translated = result['translated']
                         
-                        # 根据显示模式决定如何显示
                         if self.display_mode == 'original':
-                            # 仅原文
                             self.subtitle_window.update_subtitle(original, original, False)
                         elif self.display_mode == 'translated':
-                            # 仅译文
                             self.subtitle_window.update_subtitle(original, translated, False)
                         else:
-                            # 双语
                             self.subtitle_window.update_subtitle(original, translated, True)
                     except queue.Empty:
                         break
             except Exception as e:
                 log_warning(f"结果处理错误: {e}")
             
-            # 定时调用
             self.root.after(100, handler)
         
         self.root.after(100, handler)
@@ -268,15 +233,12 @@ class RealtimeSubtitleApp:
         self._stop_recognition()
         self.system_tray.stop()
         
-        # 释放 GPU 模型资源
         try:
             log_info("释放 GPU 资源...")
-            # 释放 Whisper 模型
             if hasattr(self.speech_recognizer, 'model') and self.speech_recognizer.model:
                 del self.speech_recognizer.model
                 self.speech_recognizer.model = None
             
-            # 释放翻译模型
             if hasattr(self.translator, 'translator') and self.translator.translator:
                 del self.translator.translator
                 self.translator.translator = None
@@ -284,7 +246,6 @@ class RealtimeSubtitleApp:
                 del self.translator.tokenizer
                 self.translator.tokenizer = None
             
-            # 清空 CUDA 缓存
             import torch
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
@@ -293,20 +254,17 @@ class RealtimeSubtitleApp:
         except Exception as e:
             log_warning(f"释放 GPU 资源时出错: {e}")
         
-        # 确保字幕窗口被销毁
         try:
             self.subtitle_window.destroy()
         except:
             pass
         
-        # 销毁主窗口并退出
         try:
             self.root.quit()
             self.root.destroy()
         except:
             pass
         
-        # 强制退出进程
         log_info("程序退出")
         import os
         os._exit(0)

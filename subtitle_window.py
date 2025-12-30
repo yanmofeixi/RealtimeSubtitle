@@ -34,7 +34,6 @@ class SubtitleWindow:
         self.window = Toplevel(self.root)
         self.window.title("字幕")
         
-        # 从 settings 加载配置
         self.font = settings.subtitle_font
         self.font_size = settings.subtitle_font_size
         self.fg_color = settings.subtitle_fg_color
@@ -44,29 +43,18 @@ class SubtitleWindow:
         self.min_height = settings.subtitle_min_height
         self.clear_delay = settings.subtitle_clear_delay
         
-        # 无边框窗口
         self.window.overrideredirect(True)
-        
-        # 置顶显示
         self.window.attributes("-topmost", True)
-        
-        # 设置透明度
         self.window.attributes("-alpha", self.opacity)
-        
-        # 设置背景色
         self.window.configure(bg=self.bg_color)
-        
-        # 设置最小尺寸
         self.window.minsize(self.min_width, self.min_height)
         
-        # 设置初始位置（屏幕底部中央）
         screen_width = self.window.winfo_screenwidth()
         screen_height = self.window.winfo_screenheight()
         x = (screen_width - self.min_width) // 2
         y = screen_height - self.min_height - 100
         self.window.geometry(f"{self.min_width}x{self.min_height}+{x}+{y}")
         
-        # 创建字幕标签
         self.label = Label(
             self.window,
             text="",
@@ -78,16 +66,10 @@ class SubtitleWindow:
         )
         self.label.pack(expand=True, fill='both', padx=10, pady=10)
         
-        # 绑定拖动事件
         self._setup_drag()
-        
-        # 创建调整大小的控件
         self._setup_resize()
-        
-        # 创建右键菜单
         self._setup_context_menu()
         
-        # 初始隐藏
         self.window.withdraw()
     
     def _setup_drag(self):
@@ -106,7 +88,6 @@ class SubtitleWindow:
     
     def _setup_resize(self):
         """设置窗口大小调整功能"""
-        # 创建调整大小的角落控件
         resize_canvas = Canvas(
             self.window,
             width=15, height=15,
@@ -129,7 +110,6 @@ class SubtitleWindow:
             self.window.geometry(f"{new_width}x{new_height}")
             self.window.resize_x = event.x_root
             self.window.resize_y = event.y_root
-            # 更新标签的换行宽度
             self.label.config(wraplength=new_width - 20)
         
         resize_canvas.bind("<Button-1>", start_resize)
@@ -176,12 +156,10 @@ class SubtitleWindow:
             self.label.config(text=text)
             self.label.update_idletasks()
             
-            # 取消之前的清除计时器
             if self.clear_timer:
                 self.clear_timer.cancel()
                 self.clear_timer = None
             
-            # 只有 auto_clear=True 时才启动清除计时器
             if auto_clear:
                 self.clear_timer = threading.Timer(
                     self.clear_delay,

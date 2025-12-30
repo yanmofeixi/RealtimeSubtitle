@@ -9,7 +9,7 @@ from datetime import datetime
 
 # 日志配置
 LOG_FILE = os.path.join(os.path.dirname(__file__), "realtime_subtitle.log")
-LOG_LEVEL = "INFO"
+LOG_LEVEL = "DEBUG"
 
 
 def clear_log():
@@ -34,31 +34,24 @@ def setup_logger(name: str = "RealtimeSubtitle") -> logging.Logger:
     logger = logging.getLogger(name)
     logger.setLevel(getattr(logging, LOG_LEVEL.upper(), logging.INFO))
     
-    # 如果已经有处理器，不重复添加
     if logger.handlers:
         return logger
     
-    # 创建文件处理器
     file_handler = logging.FileHandler(LOG_FILE, encoding='utf-8')
     file_handler.setLevel(logging.DEBUG)
     
-    # 创建格式化器
     formatter = logging.Formatter(
         '%(asctime)s [%(levelname)s] %(message)s',
         datefmt='%Y-%m-%d %H:%M:%S'
     )
     file_handler.setFormatter(formatter)
     
-    # 添加处理器
     logger.addHandler(file_handler)
     
     return logger
 
 
-# 启动时清理旧日志
 clear_log()
-
-# 全局日志记录器
 logger = setup_logger()
 
 

@@ -33,11 +33,9 @@ class Translator:
         self.max_length = settings.translation_max_length
         self.device = settings.translation_device
         self.model_loaded = False
-        self.skip_translation = False  # 仅原文模式时跳过翻译
+        self.skip_translation = False
         
-        # CTranslate2 模型缓存路径
         self.ct2_model_path = self._get_ct2_model_path()
-        # Tokenizer 本地缓存路径
         self.tokenizer_path = self._get_tokenizer_path()
     
     def _get_base_path(self) -> str:
@@ -51,7 +49,6 @@ class Translator:
         
     def _get_ct2_model_path(self) -> str:
         """获取 CTranslate2 模型路径"""
-        # 从模型名提取简短名称
         model_short = self.model_name.replace("/", "_").replace("-", "_")
         cache_dir = os.path.join(self._get_base_path(), "models", model_short + "_ct2")
         return cache_dir
@@ -71,7 +68,6 @@ class Translator:
         try:
             from transformers import AutoTokenizer
             
-            # 从 HuggingFace 下载并保存到本地
             tokenizer = AutoTokenizer.from_pretrained(
                 self.model_name, 
                 src_lang="eng_Latn"
@@ -96,15 +92,13 @@ class Translator:
             import subprocess
             import sys
             
-            # 创建模型目录
             os.makedirs(os.path.dirname(self.ct2_model_path), exist_ok=True)
             
-            # 使用 ct2-transformers-converter 转换模型
             result = subprocess.run([
                 sys.executable, "-m", "ctranslate2.converters.transformers",
                 "--model", self.model_name,
                 "--output_dir", self.ct2_model_path,
-                "--quantization", "float16",  # 使用 float16 加速
+                "--quantization", "float16",
                 "--force"
             ], capture_output=True, text=True)
             
@@ -131,14 +125,11 @@ class Translator:
             from transformers import AutoTokenizer
             import time
             
-            # 首先检查/转换模型
             if not self._convert_model():
                 return False
             
-            # 确保 tokenizer 已缓存
             self._ensure_tokenizer_cached()
             
-            # 加载 tokenizer（优先从本地缓存加载）
             log_info("加载 tokenizer...")
             tokenizer_source = self.tokenizer_path if os.path.exists(self.tokenizer_path) else self.model_name
             self.tokenizer = AutoTokenizer.from_pretrained(
@@ -146,7 +137,6 @@ class Translator:
                 src_lang="eng_Latn"
             )
             
-            # 加载 CTranslate2 模型
             log_info("加载 CTranslate2 模型到 GPU...")
             t0 = time.time()
             self.translator = ctranslate2.Translator(
@@ -156,7 +146,6 @@ class Translator:
             )
             load_time = time.time() - t0
             
-            # 预热模型
             log_info("预热模型...")
             warmup_tokens = self.tokenizer.convert_ids_to_tokens(
                 self.tokenizer.encode("Hello")
@@ -193,12 +182,10 @@ class Translator:
         """检测翻译结果是否包含异常重复"""
         if len(text) < 10:
             return False
-        # 检测连续重复的字符
         for i in range(len(text) - 5):
             char = text[i]
             if text[i:i+6] == char * 6:
                 return True
-        # 检测连续重复的词组
         words = text.split()
         if len(words) >= 4:
             for i in range(len(words) - 3):
@@ -212,15 +199,12 @@ class Translator:
             return text
         
         try:
-            # Tokenize 输入
             source_tokens = self.tokenizer.convert_ids_to_tokens(
                 self.tokenizer.encode(text)
             )
             
-            # 目标语言前缀 (简体中文)
             target_prefix = ["zho_Hans"]
             
-            # 执行翻译
             results = self.translator.translate_batch(
                 [source_tokens],
                 target_prefix=[target_prefix],
@@ -230,18 +214,15 @@ class Translator:
                 no_repeat_ngram_size=3
             )
             
-            # 解码输出 (跳过目标语言标记)
             target_tokens = results[0].hypotheses[0][1:]
             translated = self.tokenizer.decode(
                 self.tokenizer.convert_tokens_to_ids(target_tokens),
                 skip_special_tokens=True
             )
             
-            # 清理输出中的特殊标记
             translated = translated.replace("<unk>", "").strip()
-            translated = " ".join(translated.split())  # 清理多余空格
+            translated = " ".join(translated.split())
             
-            # 检测并处理异常重复
             if self._detect_repetition(translated):
                 log_warning("检测到异常重复翻译，截断输出")
                 translated = translated[:min(len(translated), 50)] + "..."
@@ -255,12 +236,10 @@ class Translator:
         """翻译循环"""
         while self.running:
             try:
-                # 从队列获取文本
                 item = self.text_queue.get(timeout=0.5)
                 text = item['text']
                 is_chinese = item.get('is_chinese', False)
                 
-                # 如果已经是中文，不需要翻译，直接显示
                 if is_chinese:
                     self.result_queue.put({
                         'original': text,
@@ -270,7 +249,6 @@ class Translator:
                     log_info("中文，无需翻译")
                     continue
                 
-                # 仅原文模式，跳过翻译（不需要等待模型加载）
                 if self.skip_translation:
                     self.result_queue.put({
                         'original': text,
@@ -279,9 +257,7 @@ class Translator:
                     })
                     continue
                 
-                # 需要翻译时，先确保模型已加载
                 if not self.model_loaded:
-                    # 模型还没加载完成，暂时跳过（返回原文）
                     self.result_queue.put({
                         'original': text,
                         'translated': text,
@@ -306,7 +282,6 @@ class Translator:
                         })
                         log_info(f"翻译: {translated}")
                     else:
-                        # 翻译结果为空，显示原文
                         self.result_queue.put({
                             'original': text,
                             'translated': text,
@@ -314,7 +289,6 @@ class Translator:
                         })
                 except Exception as e:
                     log_warning(f"翻译错误: {e}")
-                    # 即使翻译失败，也发送原文
                     self.result_queue.put({
                         'original': text,
                         'translated': f"[翻译失败] {text}",

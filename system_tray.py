@@ -46,22 +46,14 @@ class SystemTray:
         image = Image.new('RGBA', (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(image)
         
-        # 左侧气泡 (英文/源语言) - 蓝色
-        # 圆角矩形气泡
         draw.rounded_rectangle([2, 8, 38, 36], radius=6, fill='#2196F3', outline='white', width=1)
-        # 气泡尾巴
         draw.polygon([(8, 36), (14, 44), (18, 36)], fill='#2196F3')
-        # 英文 "A"
         draw.text((14, 12), "A", fill='white')
         
-        # 右侧气泡 (中文/目标语言) - 绿色
         draw.rounded_rectangle([26, 24, 62, 52], radius=6, fill='#4CAF50', outline='white', width=1)
-        # 气泡尾巴
         draw.polygon([(46, 52), (52, 60), (56, 52)], fill='#4CAF50')
-        # 中文 "中"
         draw.text((38, 28), "中", fill='white')
         
-        # 中间的箭头 (表示翻译方向)
         draw.line([36, 30, 28, 30], fill='white', width=2)
         draw.polygon([(28, 27), (22, 30), (28, 33)], fill='white')
         
@@ -69,7 +61,6 @@ class SystemTray:
     
     def _get_menu(self):
         """获取托盘菜单"""
-        # 获取当前状态
         is_running = False
         is_subtitle_visible = True
         display_mode = 'original'
@@ -78,17 +69,6 @@ class SystemTray:
         translator_loading = True
         translator_loaded = False
         
-        if self.get_status_callback:
-            status = self.get_status_callback()
-            is_running = status.get('is_running', False)
-            is_subtitle_visible = status.get('is_subtitle_visible', True)
-            display_mode = status.get('display_mode', 'original')
-            whisper_loading = status.get('whisper_loading', True)
-            whisper_loaded = status.get('whisper_loaded', False)
-            translator_loading = status.get('translator_loading', True)
-            translator_loaded = status.get('translator_loaded', False)
-        
-        # 根据 Whisper 加载状态设置识别按钮
         if whisper_loading:
             toggle_text = '⏳ 语音识别加载中...'
             toggle_enabled = False
@@ -102,7 +82,6 @@ class SystemTray:
             toggle_text = '▶ 开始识别'
             toggle_enabled = True
         
-        # 显示模式菜单项
         menu_items = [
             item(
                 toggle_text,
@@ -117,8 +96,6 @@ class SystemTray:
             pystray.Menu.SEPARATOR,
         ]
         
-        # 三个独立的模式按钮，当前模式打勾
-        # 仅原文模式 - 只要 Whisper 加载完成就可用
         original_checked = (display_mode == 'original')
         original_enabled = whisper_loaded
         menu_items.append(item(
@@ -128,7 +105,6 @@ class SystemTray:
             enabled=original_enabled
         ))
         
-        # 双语模式 - 需要翻译模型加载完成
         if translator_loading:
             menu_items.append(item(
                 '双语 (翻译加载中...)',
@@ -150,7 +126,6 @@ class SystemTray:
                 enabled=True
             ))
         
-        # 仅译文模式 - 需要翻译模型加载完成
         if translator_loading:
             menu_items.append(item(
                 '仅译文 (翻译加载中...)',
@@ -179,7 +154,6 @@ class SystemTray:
     
     def _on_toggle_subtitle(self, icon, menu_item):
         """切换字幕显示"""
-        # 获取当前状态
         if self.get_status_callback:
             status = self.get_status_callback()
             if status.get('is_subtitle_visible', True):
@@ -188,14 +162,12 @@ class SystemTray:
             else:
                 if self.on_show_callback:
                     self.on_show_callback()
-        # 更新菜单
         self._update_menu()
     
     def _on_toggle(self, icon, menu_item):
         """切换识别状态"""
         if self.on_toggle_callback:
             self.on_toggle_callback()
-        # 更新菜单
         self._update_menu()
     
     def _on_mode_original(self, icon, menu_item):
@@ -220,7 +192,6 @@ class SystemTray:
         """切换显示模式（旧接口，保留兼容）"""
         if self.on_mode_callback:
             self.on_mode_callback()
-        # 更新菜单
         self._update_menu()
     
     def _on_exit(self, icon, menu_item):
@@ -248,7 +219,6 @@ class SystemTray:
                 menu
             )
             
-            # 在后台线程运行托盘图标
             self.thread = threading.Thread(target=self._run, daemon=True)
             self.thread.start()
             log_info("系统托盘已启动")
