@@ -268,6 +268,31 @@ class RealtimeSubtitleApp:
         self._stop_recognition()
         self.system_tray.stop()
         
+        # 释放 GPU 模型资源
+        try:
+            log_info("释放 GPU 资源...")
+            # 释放 Whisper 模型
+            if hasattr(self.speech_recognizer, 'model') and self.speech_recognizer.model:
+                del self.speech_recognizer.model
+                self.speech_recognizer.model = None
+            
+            # 释放翻译模型
+            if hasattr(self.translator, 'translator') and self.translator.translator:
+                del self.translator.translator
+                self.translator.translator = None
+            if hasattr(self.translator, 'tokenizer') and self.translator.tokenizer:
+                del self.translator.tokenizer
+                self.translator.tokenizer = None
+            
+            # 清空 CUDA 缓存
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                torch.cuda.synchronize()
+                log_info("CUDA 缓存已清空")
+        except Exception as e:
+            log_warning(f"释放 GPU 资源时出错: {e}")
+        
         # 确保字幕窗口被销毁
         try:
             self.subtitle_window.destroy()
@@ -282,6 +307,7 @@ class RealtimeSubtitleApp:
             pass
         
         # 强制退出进程
+        log_info("程序退出")
         import os
         os._exit(0)
     
