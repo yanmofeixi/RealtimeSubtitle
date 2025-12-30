@@ -1,19 +1,24 @@
 # RealtimeSubtitle 依赖
+# Python 3.12 兼容版本
 
 # 音频捕获
-soundcard>=0.4.2
+soundcard>=0.4.3
 
-# 数值计算
-numpy>=1.24.0
+# 数值计算 (1.26.0+ 支持 Python 3.12)
+numpy>=1.26.0
+
+# PyTorch (transformers 依赖，需要手动安装)
+# RTX 50 系列 (Blackwell): pip install --pre torch torchvision torchaudio --index-url https://download.pytorch.org/whl/nightly/cu128
+# 其他 NVIDIA 显卡: pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
 
 # 语音识别 (Whisper) - 基于 CTranslate2
 faster-whisper>=0.10.0
 
 # 翻译服务 (NLLB-200 + CTranslate2 加速)
 ctranslate2>=4.0.0
-transformers>=4.35.0
+transformers>=4.36.0
 sentencepiece>=0.1.99
 
 # 系统托盘
 pystray>=0.19.0
-pillow>=10.0.0
+pillow>=10.1.0
